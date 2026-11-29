@@ -125,7 +125,8 @@ def test_c3_live_published_result(monkeypatch):
 
     result = run_reply.main()
     assert result["published"] == 1
-    assert next(e for e in result["review"] if e["reply_tweet_id"] == "100")["result"] == "PUBLISHED"
+    entry = next(e for e in result["review"] if e["reply_tweet_id"] == "100")
+    assert entry["result"] == "PUBLISHED"
 
 
 def test_versions_bumped_c_series():

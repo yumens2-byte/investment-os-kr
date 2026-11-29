@@ -16,9 +16,6 @@ from __future__ import annotations
 import os
 from unittest.mock import MagicMock, patch
 
-import pytest
-
-
 # ---------------------------------------------------------------------------
 # 키 빌더 / is_available
 # ---------------------------------------------------------------------------
@@ -28,6 +25,7 @@ class TestBuildKeys:
         with patch.dict(os.environ, {}, clear=True):
             # 모듈 재로드해야 환경변수 다시 읽음
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
             assert gw._build_keys() == []
@@ -36,6 +34,7 @@ class TestBuildKeys:
     def test_main_only(self):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "k1"}, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
             keys = gw._build_keys()
@@ -50,6 +49,7 @@ class TestBuildKeys:
             "GEMINI_API_SUB_PAY_KEY": "k4",
         }, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
             keys = gw._build_keys()
@@ -62,6 +62,7 @@ class TestBuildKeys:
     def test_pay_only(self):
         with patch.dict(os.environ, {"GEMINI_API_SUB_PAY_KEY": "kpay"}, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
             keys = gw._build_keys()
@@ -78,6 +79,7 @@ class TestCallNoKey:
     def test_no_key_returns_fail(self):
         with patch.dict(os.environ, {}, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
             result = gw.call("test prompt")
@@ -88,6 +90,7 @@ class TestCallNoKey:
     def test_no_key_uses_fallback(self):
         with patch.dict(os.environ, {}, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
             result = gw.call("test", fallback_value="fallback text")
@@ -103,6 +106,7 @@ class TestCallSuccess:
         env = {"GEMINI_API_KEY": "k1"}
         with patch.dict(os.environ, env, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
@@ -124,6 +128,7 @@ class TestCallSuccess:
         env = {"GEMINI_API_KEY": "k1"}
         with patch.dict(os.environ, env, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
@@ -141,6 +146,7 @@ class TestCallSuccess:
         env = {"GEMINI_API_KEY": "k1"}
         with patch.dict(os.environ, env, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
@@ -164,6 +170,7 @@ class TestCallKeyFallback:
         env = {"GEMINI_API_KEY": "k1", "GEMINI_API_SUB_KEY": "k2"}
         with patch.dict(os.environ, env, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
@@ -197,6 +204,7 @@ class TestCallKeyFallback:
         }
         with patch.dict(os.environ, env, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
@@ -223,6 +231,7 @@ class TestCallKeyFallback:
         env = {"GEMINI_API_KEY": "k1", "GEMINI_API_SUB_KEY": "k2"}
         with patch.dict(os.environ, env, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
