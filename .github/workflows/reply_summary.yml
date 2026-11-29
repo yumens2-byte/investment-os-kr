@@ -3,6 +3,10 @@
 #       젠스파크 감시(WF-1)가 발행 수·skip 사유 분포를 자동 수집하게 한다.
 # 격리 원칙: 기존 파일 수정 0건 — 본 파일과 scripts/publish_summary.py 신규 2건만 추가.
 # 트리거: reply_engine.yml 완료 직후(workflow_run) — 엔진 코드·yml 무변경.
+# v1.1.0 (2026-11-30, DN2026_0131): 요약 저장 위치를 main → 전용 브랜치 reply-summary로 이전.
+#   스크립트는 main에서, 요약 작업 트리는 reply-summary를 summary-store/에 따로 checkout한다.
+#   main 브랜치 보호(PR·필수 체크 test (py3.11)·test (py3.12)) 도입의 선행 조건.
+#   외부 소비자(젠스파크 WF-1) raw URL: .../reply-summary/docs/reply_summary/YYYY-MM/run_<id>.md
 name: reply-summary
 
 on:
@@ -26,6 +30,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+          persist-credentials: false   # DN2026_0131: main에는 쓰지 않는다
+
+      - name: Checkout summary branch (reply-summary)
+        uses: actions/checkout@v4
+        with:
+          ref: reply-summary           # DN2026_0131
+          path: summary-store
           persist-credentials: true
 
       - name: Build summary and commit
@@ -35,4 +46,5 @@ jobs:
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
           RUN_CREATED: ${{ github.event.workflow_run.created_at }}
+          SUMMARY_ROOT: summary-store    # DN2026_0131
         run: python3 scripts/publish_summary.py
