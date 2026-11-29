@@ -31,7 +31,7 @@ import os
 import re
 import time
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"  # DN2026_0129 paid_only
 
 logger = logging.getLogger(__name__)
 
@@ -128,6 +128,7 @@ def call(
     fallback_value: str | None = None,
     allow_paid: bool = True,
     max_api_calls: int = MAX_API_CALLS,
+    paid_only: bool = False,  # DN2026_0129: True면 유료 키만 (무료 단계 재시도 방지)
 ) -> dict:
     """
     Gemini API 텍스트 호출 (Main → Sub → Sub2 → Pay 자동 전환).
@@ -153,6 +154,8 @@ def call(
         }
     """
     keys = [key for key in _build_keys() if allow_paid or not key[2]]
+    if paid_only:  # DN2026_0129
+        keys = [key for key in keys if key[2]]
     if not keys:
         logger.warning("[GeminiGW] API 키 미설정 (GEMINI_API_KEY 계열) — 호출 스킵")
         return _fail_result("API 키 미설정", fallback_value)

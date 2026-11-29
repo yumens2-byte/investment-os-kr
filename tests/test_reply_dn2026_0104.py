@@ -205,5 +205,5 @@ def test_workflow_passes_humanize_mode():
 def test_versions():
     assert humanize.VERSION == "1.0.0"
     assert gate.VERSION == "2.5.0"
-    assert policy.POLICY_VERSION == "2.5.0"
-    assert run_reply.VERSION == "2.6.0"
+    assert policy.POLICY_VERSION == "2.6.0"
+    assert run_reply.VERSION == "2.7.0"

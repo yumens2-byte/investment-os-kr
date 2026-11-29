@@ -43,6 +43,13 @@ v2.2.0 (2026-10-07, FB-1):
   리포트 본문을 telemetry.write_run_report로 공통화 (Facebook 러너와 공유).
   판단 흐름·호출 인자·DB 테이블은 변경 없음.
 
+v2.7.0 (2026-11-30, DN2026_0129): 유료 LLM 단계 연결.
+  BudgetGuard 생성 직후 llm_router.configure(platform="x") — Gemini 무료 키 전부 실패 시에만
+  REPLY_LLM_PAID_PROVIDER(off|claude|gemini_pay, 기본 off)로 1개 선택, 비용은 공유 일일 예산에서
+  예약·정산. 시작 로그에 paid_llm 표기. FB 러너는 configure하지 않아 무료 단계만 사용.
+  G4 리뷰 반영: configure에 확정 mode 전달(dry_run은 유료 금지, 예산 미영속), 분류·생성 창 직후
+  유료 비용 계상 시 shadow/live에서 예산 즉시 저장(V-1 패턴), main 종료 시 finally에서 reset.
+
 v2.6.0 (2026-11-15, DN2026_0104): 사람 문체 변형층(reply_engine/humanize.py) 연결.
   최종 문구 확정 직후, DB 저장·발행 전에 적용한다. 변형안은 게이트를 다시 통과해야 하며
   탈락하면 원문을 쓴다. 재시도(DB_RETRY) 저장 문구는 변형하지 않는다. 모드 REPLY_HUMANIZE_MODE
@@ -77,6 +84,7 @@ from reply_engine import (
     generator,
     humanize,
     lang,
+    llm_router,
     store,
     telemetry,
     timectx,
@@ -104,6 +112,7 @@ from reply_engine.config import (
     env_int_clamped,
     get_mode,
     get_my_user_id,
+    get_paid_provider,
     is_enabled,
     is_like_enabled,
 )
@@ -116,7 +125,7 @@ from reply_engine.policy import (
     retry_keeps_stored_text,
 )
 
-VERSION = "2.6.0"  # DN2026_0098 · DN2026_0100 · DN2026_0103 · DN2026_0104
+VERSION = "2.7.0"  # DN2026_0098 · DN2026_0100 · DN2026_0103 · DN2026_0104 · DN2026_0129
 
 _ACCOUNT = "kr_main"  # kr_reply_cursor.account 키
 
@@ -198,10 +207,28 @@ def _humanize_reply(text: str, tweet: dict, recent_texts: list[str],
     meta["preview"] = result.text
     return text, meta
 
+def _persist_paid_cost(batch, db_write_allowed: bool, guard) -> None:
+    """DN2026_0129 F2: 이번 단계에서 유료 비용이 계상됐으면 즉시 저장 (timeout 킬 시 유실 방지)."""
+    paid = sum(float(u.get("cost_usd", 0.0) or 0.0) for u in getattr(batch, "usage", []) or []
+               if isinstance(u, dict))
+    if paid > 0 and db_write_allowed:
+        store.upsert_budget(guard.row)
+
+
 def main() -> dict:
+    try:
+        return _main()
+    finally:
+        llm_router.reset()  # DN2026_0129 F7: 프로세스 전역 상태를 남기지 않는다
+
+
+def _main() -> dict:
     _setup_logging()
     mode = get_mode()
-    logger.info(f"[ReplyEngine] v{VERSION} 시작 | mode={mode}")
+    llm_router.reset()  # DN2026_0129: 이전 실행 상태 제거 (configure는 예산 확보 후)
+    logger.info(
+        f"[ReplyEngine] v{VERSION} 시작 | mode={mode} | paid_llm={get_paid_provider()}"
+    )
 
     summary: dict = {
         **telemetry.new_run(),
@@ -257,6 +284,7 @@ def main() -> dict:
     today = store.kst_today()
     try:
         guard = budget_mod.BudgetGuard(store.get_budget(today))
+        llm_router.configure(platform="x", guard=guard, mode=mode)  # DN2026_0129 F1
     except Exception as exc:
         logger.error("[Step1] 예산 확인 실패 — 외부 호출 중단: %s", exc)
         summary["exit_reason"] = "EXIT_BUDGET_UNAVAILABLE"
@@ -636,6 +664,7 @@ def main() -> dict:
         )
         for _ in range(getattr(labels, "api_calls", 0)):
             guard.record_gemini()
+        _persist_paid_cost(labels, db_write_allowed, guard)  # DN2026_0129 F2
         summary["model_usage"].extend(getattr(labels, "usage", []))
         for tweet in candidates:
             label = labels.get(tweet["id"], "AMBIGUOUS")
@@ -706,6 +735,7 @@ def main() -> dict:
         generated_ids.update(t["id"] for t in window)
         for _ in range(getattr(batch, "api_calls", 0)):
             guard.record_gemini()
+        _persist_paid_cost(batch, db_write_allowed, guard)  # DN2026_0129 F2
         summary["model_usage"].extend(getattr(batch, "usage", []))
         for item in window:
             # DN2026_0098 A4: 발행 시도 이력/결과 불명 건만 저장 문구 유지 (STD-PUB-06).

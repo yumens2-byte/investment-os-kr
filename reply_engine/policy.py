@@ -21,7 +21,7 @@ from reply_engine.config import (
     REPLY_MAX_LENGTH_LONG,
 )
 
-POLICY_VERSION = "2.5.0"  # DN2026_0104
+POLICY_VERSION = "2.6.0"  # DN2026_0104 · DN2026_0129
 DEFER_REASONS = frozenset(
     {
         "RECEIVED",
@@ -221,6 +221,12 @@ class BatchResult(dict):
                 "key_used": result.get("key_used", ""),
                 "attempts": result.get("attempts", []),
                 "tokens": result.get("usage", {}),
+                # DN2026_0129: 유료 단계 기록 (미기재 결과는 무료 Gemini로 간주)
+                "stage": result.get("stage", "free"),
+                "provider": result.get("provider", "gemini"),
+                "cost_usd": float(result.get("cost_usd", 0.0) or 0.0),
+                "claude_calls": int(result.get("claude_calls", 0) or 0),
+                "paid_skip_reason": result.get("paid_skip_reason"),
             }
         )
 

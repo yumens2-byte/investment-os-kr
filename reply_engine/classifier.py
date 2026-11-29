@@ -23,6 +23,10 @@ v2.1.0 (2026-10-28): QUESTION 오분류 축소 (질문 무응답 정책 자체�
   "~듯" 추측형 혼잣말까지 QUESTION으로 분류되어 무응답 처리됐다.
   - 룰: 선택형 원글(A)·B) 표기)에 의문 신호 없는 A/B 표명 → SUPPORTIVE_NEUTRAL
   - AI 프롬프트: QUESTION은 운영자의 답을 실제로 요구하는 경우로 한정
+
+v2.2.0 (2026-11-30, DN2026_0129): 호출을 reply_engine.llm_router로 교체.
+  1단계 Gemini 무료 키 호출 인자·프롬프트는 바이트 불변. 무료 실패 시에만
+  REPLY_LLM_PAID_PROVIDER(off|claude|gemini_pay)로 유료 단계 1개 (X 전용, 기본 off).
 """
 
 from __future__ import annotations
@@ -31,10 +35,12 @@ import json
 import logging
 import re
 
+from core.claude_gateway import call as claude_call  # DN2026_0129
 from core.gemini_gateway import call as gemini_call
+from reply_engine import llm_router  # DN2026_0129
 from reply_engine.policy import BatchResult, is_choice_comment
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"  # DN2026_0129
 
 logger = logging.getLogger(__name__)
 
@@ -222,7 +228,10 @@ def classify_batch(items: list[dict]) -> dict[str, str]:
         'JSON 배열로만 응답: [{"id": "...", "label": "..."}]'
     )
 
-    result = gemini_call(
+    result = llm_router.call(  # DN2026_0129: 무료 Gemini → (무료 실패 시) 유료 단계 1개
+        gemini_fn=gemini_call,
+        claude_fn=claude_call,
+        platform="x",
         prompt=prompt,
         model="flash-lite",
         max_tokens=1024,

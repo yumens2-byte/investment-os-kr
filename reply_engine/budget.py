@@ -36,7 +36,7 @@ from reply_engine.config import (
     get_read_resource_cost,
 )
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"  # DN2026_0129
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +187,20 @@ class BudgetGuard:
         self.row["write_calls"] = int(self.row["write_calls"]) + 1
         if self.cost_mode:
             self.row["est_cost_krw"] = float(self.row["est_cost_krw"]) + self.write_cost
+
+    def can_spend_krw(self, krw: float) -> bool:
+        """DN2026_0129: 유료 LLM 예약 판정. count 모드는 비용을 추적하지 않으므로 항상 False."""
+        if not self.cost_mode:
+            return False
+        projected = float(self.row["est_cost_krw"]) + max(0.0, float(krw))
+        allowed = projected <= self.limit_krw
+        if not allowed:
+            logger.warning(f"[Budget] 유료 LLM 차단 (reserve={krw:.2f}KRW): {self._snapshot()}")
+        return allowed
+
+    def record_llm_cost(self, krw: float) -> None:
+        """DN2026_0129: 유료 LLM 실비용(원) 계상."""
+        self.row["est_cost_krw"] = float(self.row["est_cost_krw"]) + max(0.0, float(krw))
 
     def record_gemini(self) -> None:
         self.row["gemini_calls"] = int(self.row["gemini_calls"]) + 1

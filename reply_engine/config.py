@@ -34,13 +34,18 @@ v2.1.0 (2026-10-07, FB-1): is_enabled(var=) / get_mode(var=) 키워드 인자 �
 v2.2.0 (2026-10-28): REPLY_MAX_LENGTH_LONG / REPLY_LONG_COMMENT_CHARS 신설 (긴 의견 답글 상한).
 v2.3.0 (2026-11-06, DN2026_0100): REPLY_FOREIGN_THREAD_DAILY_CAP, get_read_resource_cost()
   (X_READ_RESOURCE_COST_KRW, 읽기 리소스 단위 계상) 신설.
+v2.4.0 (2026-11-30, DN2026_0129): get_paid_provider()
+  (REPLY_LLM_PAID_PROVIDER = off|claude|gemini_pay, 미등록·그 외 값 off),
+  get_llm_usd_krw() (REPLY_LLM_USD_KRW, 유료 LLM 원화 환산 환율) 신설.
 """
 
 from __future__ import annotations
 
+import logging
+import math
 import os
 
-VERSION = "2.3.0"
+VERSION = "2.4.0"  # DN2026_0129
 
 
 def env_int(name: str, default: int) -> int:
@@ -294,3 +299,46 @@ def get_my_user_id() -> str:
     """
     raw = os.environ.get("X_MY_USER_ID", "").strip()
     return raw if raw.isdigit() else ""
+
+
+# ---------------------------------------------------------------------------
+# DN2026_0129: 유료 LLM 단계 (Gemini 무료 키 전부 실패 시에만)
+# ---------------------------------------------------------------------------
+PAID_PROVIDERS: tuple[str, ...] = ("off", "claude", "gemini_pay")
+
+
+def get_paid_provider() -> str:
+    """REPLY_LLM_PAID_PROVIDER 판독. 빈 값 = off, 인식 불가 값 = off + WARNING (STD-CFG-01)."""
+    raw = os.environ.get("REPLY_LLM_PAID_PROVIDER", "").strip().lower()
+    if not raw:
+        return "off"
+    if raw not in PAID_PROVIDERS:
+        logging.getLogger(__name__).warning(
+            "[Config] REPLY_LLM_PAID_PROVIDER 인식 불가 값 → off 강등 (허용: off|claude|gemini_pay)"
+        )
+        return "off"
+    return raw
+
+
+LLM_USD_KRW_MIN = 500.0   # DN2026_0129 F7: 단위 오입력(예: 135.6) 차단용 범위
+LLM_USD_KRW_MAX = 5000.0
+
+
+def get_llm_usd_krw() -> float | None:
+    """REPLY_LLM_USD_KRW (USD→KRW 환율). 미설정·파싱 불가·비유한·범위(500~5000) 밖 → None
+    (유료 단계 차단). 미설정 외 사유는 WARNING을 남긴다 (DN2026_0129 F7)."""
+    raw = os.environ.get("REPLY_LLM_USD_KRW", "").strip()
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        logging.getLogger(__name__).warning("[Config] REPLY_LLM_USD_KRW 파싱 불가 → 유료 단계 차단")
+        return None
+    if not math.isfinite(value) or not (LLM_USD_KRW_MIN <= value <= LLM_USD_KRW_MAX):
+        logging.getLogger(__name__).warning(
+            "[Config] REPLY_LLM_USD_KRW=%s 범위(%s~%s) 밖 → 유료 단계 차단",
+            raw, LLM_USD_KRW_MIN, LLM_USD_KRW_MAX,
+        )
+        return None
+    return value

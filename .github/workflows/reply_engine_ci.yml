@@ -7,6 +7,7 @@ on:
       - "run_reply.py"
       - "run_fb_reply.py"
       - "core/gemini_gateway.py"
+      - "core/claude_gateway.py"  # DN2026_0129
       - "tests/**"
       - "requirements.txt"
       - "requirements-reply.lock"
@@ -35,7 +36,7 @@ jobs:
       - name: Install test dependencies
         run: pip install -r requirements-reply.lock
       - name: Reply static checks
-        run: ruff check run_reply.py reply_engine core/gemini_gateway.py tests/test_reply_v2.py tests/test_reply_review_safety.py tests/test_reply_review_quality.py tests/test_reply_sdk_integration.py tests/test_reply_beta.py tests/test_reply_quality_replay.py tests/test_check_reply_db.py scripts/reply_operational_beta.py scripts/reply_quality_replay.py tests/test_reply_db_audit_codes.py scripts/check_reply_db.py
+        run: ruff check run_reply.py reply_engine core/gemini_gateway.py core/claude_gateway.py tests/test_reply_llm_paid_stage_dn2026_0129.py tests/test_reply_paid_stage_integration_dn2026_0129.py tests/test_reply_v2.py tests/test_reply_review_safety.py tests/test_reply_review_quality.py tests/test_reply_sdk_integration.py tests/test_reply_beta.py tests/test_reply_quality_replay.py tests/test_check_reply_db.py scripts/reply_operational_beta.py scripts/reply_quality_replay.py tests/test_reply_db_audit_codes.py scripts/check_reply_db.py
       - name: New quality and collection static checks
         run: ruff check scripts/collect_reply.py scripts/reply_health.py tests/test_reply_quality_v21.py
       - name: FB reply static checks (FB-1)

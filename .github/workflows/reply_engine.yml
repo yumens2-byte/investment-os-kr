@@ -1,6 +1,8 @@
 name: X Reply Engine
 
 # ──────────────────────────────────────────────────────────────
+# v2.6.0 (2026-11-30, DN2026_0129) Reply 단계 env에 ANTHROPIC_API_KEY·REPLY_LLM_PAID_PROVIDER·REPLY_LLM_USD_KRW 전달
+#   (Gemini 무료 키 전부 실패 시에만 유료 단계 1개: off|claude|gemini_pay, 미등록 off).
 # v2.5.0 (2026-11-15, DN2026_0105) DB 외부 트리거: Supabase pg_cron이 next_run_at 도래 시
 #   workflow_dispatch(inputs.source=scheduler)를 호출한다. scheduler 출처는 schedule과 동일 취급
 #   (모드 = vars.REPLY_MODE, 수동 live 확인 미적용, gate 일반 판정·CAS 선점). GitHub cron은 백업 유지.
@@ -275,6 +277,11 @@ jobs:
           GEMINI_API_SUB_KEY:     ${{ secrets.GEMINI_API_SUB_KEY }}
           GEMINI_API_SUB_SUB_KEY: ${{ secrets.GEMINI_API_SUB_SUB_KEY }}
           GEMINI_API_SUB_PAY_KEY: ${{ secrets.GEMINI_API_SUB_PAY_KEY }}
+
+          # DN2026_0129: 유료 LLM 단계 (무료 Gemini 3키 실패 시에만). 미등록 = off (현행 동작)
+          ANTHROPIC_API_KEY:      ${{ secrets.ANTHROPIC_API_KEY }}
+          REPLY_LLM_PAID_PROVIDER: ${{ vars.REPLY_LLM_PAID_PROVIDER }}
+          REPLY_LLM_USD_KRW:      ${{ vars.REPLY_LLM_USD_KRW }}
 
           # 운영 제어 (GitHub Variables — HG-1/HG-3)
           REPLY_ENABLED:          ${{ vars.REPLY_ENABLED }}

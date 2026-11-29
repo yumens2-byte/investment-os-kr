@@ -43,6 +43,10 @@ v2.5.0 (2026-11-13, DN2026_0103): 시간 맥락 주입 (X 전용).
 
 v2.4.0 (2026-11-06, DN2026_0098 A1): X 소재 유지 블록의 복창 유도 문장·예시 제거 →
   "상대 말에 대한 내 반응" 방향으로 교체. FB 경로 문구는 바이트 불변(_SUBJECT_RULE_LEGACY).
+
+v2.6.0 (2026-11-30, DN2026_0129): 호출을 reply_engine.llm_router로 교체.
+  1단계 Gemini 무료 키 호출 인자·프롬프트는 바이트 불변. 무료 실패 시에만
+  REPLY_LLM_PAID_PROVIDER(off|claude|gemini_pay)로 유료 단계 1개. platform != "x"는 1단계만.
 """
 
 from __future__ import annotations
@@ -51,14 +55,18 @@ import hashlib
 import json
 import logging
 
+from core.claude_gateway import call as claude_call  # DN2026_0129
 from core.gemini_gateway import call as gemini_call
-from reply_engine import timectx
+from reply_engine import (
+    llm_router,  # DN2026_0129
+    timectx,
+)
 from reply_engine.lang import is_non_korean
 from reply_engine.policy import SAFE_POOLS, BatchResult, intent_for, reply_max_length
 
 CANDIDATES_PER_ITEM = 3
 
-VERSION = "2.5.0"  # DN2026_0103
+VERSION = "2.6.0"  # DN2026_0103 · DN2026_0129
 
 logger = logging.getLogger(__name__)
 
@@ -330,7 +338,10 @@ def generate_batch(items: list[dict], *, platform: str = "x") -> dict[str, str]:
         'JSON 배열로만 응답: [{"id": "...", "replies": ["...", "...", "..."]}]'
     )
 
-    result = gemini_call(
+    result = llm_router.call(  # DN2026_0129: 무료 Gemini → (무료 실패 시) 유료 단계 1개
+        gemini_fn=gemini_call,
+        claude_fn=claude_call,
+        platform=platform,
         prompt=prompt,
         model="flash-lite",
         max_tokens=min(4096, 512 + 200 * len(ai_items)),
