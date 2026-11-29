@@ -19,7 +19,6 @@ import types
 
 import pytest
 
-
 _STUB_KEYS = [
     "collectors",
     "collectors.kr_fred_client",
@@ -218,7 +217,9 @@ class TestDryRunFlow:
 # ---------------------------------------------------------------------------
 
 class TestGateBypassInDryRun:
-    def test_missing_data_dryrun_still_generates_tweets(self, run_market_module, monkeypatch, tmp_path, caplog):
+    def test_missing_data_dryrun_still_generates_tweets(
+        self, run_market_module, monkeypatch, tmp_path, caplog
+    ):
         import json
         import logging
         rm = run_market_module
@@ -329,6 +330,12 @@ class TestAIToneBranch:
         monkeypatch.delenv("GEMINI_API_SUB_KEY", raising=False)
         monkeypatch.delenv("GEMINI_API_SUB_SUB_KEY", raising=False)
         monkeypatch.delenv("GEMINI_API_SUB_PAY_KEY", raising=False)
+        # DN2026_0130 (R6-03): gateway 키는 import 시점 모듈 상수라 delenv만으로는 비지 않는다.
+        #   앞선 reload 테스트의 더미 키가 남으면 실제 API 접속을 시도하므로 상수도 비운다.
+        import core.gemini_gateway as gw
+        for name in ("GEMINI_API_KEY", "GEMINI_API_SUB_KEY",
+                     "GEMINI_API_SUB_SUB_KEY", "GEMINI_API_SUB_PAY_KEY"):
+            monkeypatch.setattr(gw, name, "")
         monkeypatch.chdir(tmp_path)
         monkeypatch.setattr(
             rm, "_check_us_market_session",

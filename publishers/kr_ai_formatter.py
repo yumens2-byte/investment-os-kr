@@ -19,6 +19,9 @@ KR Market OS — Gemini AI 트윗 생성기 (Track C)
   - Flash-Lite 1회 호출 ≈ $0.0004 (input 1500 + output 600 토큰 추정)
   - 평일 1회 = 월 ~22회 = ~$0.01 (1센트 미만)
   - 무료 키 사용 시 비용 0
+
+v1.0.1 (2026-11-30, DN2026_0130): ruff 전 레포 적용 — Optional→X | None 표기,
+  E501 문자열 분할만. 프롬프트·출력 바이트 불변.
 """
 from __future__ import annotations
 
@@ -26,9 +29,8 @@ import json
 import logging
 import os
 import re
-from typing import Optional
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"  # DN2026_0130
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +75,7 @@ def generate_ai_thread(
     market_data: dict,
     signal_result: dict,
     sector_data: list[dict] | None = None,
-) -> Optional[list[str]]:
+) -> list[str] | None:
     """
     Gemini로 3트윗 통합 생성.
 
@@ -133,7 +135,9 @@ def generate_ai_thread(
         + "\n\n"
         + "이전 응답이 길이 또는 언어 검증을 통과하지 못했습니다. "
         + "각 트윗을 280자 이내, 한국어/영어/숫자/이모지만 사용해서 다시 작성하세요. "
-        + "JSON {\"tweet1\":..., \"tweet2\":..., \"tweet3\":...} 외에 어떤 텍스트도 출력하지 마세요."
+        # DN2026_0130: E501 인접 문자열 분할 (프롬프트 바이트 불변)
+        + "JSON {\"tweet1\":..., \"tweet2\":..., \"tweet3\":...} "
+        + "외에 어떤 텍스트도 출력하지 마세요."
     )
     retry_result = call(
         prompt=retry_prompt,
@@ -226,7 +230,7 @@ def _build_sector_block(sector_data: list[dict] | None) -> str:
     return "\n".join(lines) if lines else "(섹터 데이터 없음)"
 
 
-def _parse_response(result: dict) -> Optional[dict]:
+def _parse_response(result: dict) -> dict | None:
     """Gemini 응답에서 tweets dict 추출."""
     # response_json=True로 호출했으므로 data가 있어야 함
     data = result.get("data")
@@ -255,7 +259,7 @@ def _parse_response(result: dict) -> Optional[dict]:
     return None
 
 
-def _validate_tweets(tweets_dict: dict) -> Optional[list[str]]:
+def _validate_tweets(tweets_dict: dict) -> list[str] | None:
     """
     트윗 검증:
       1) tweet1/2/3 키 존재
@@ -288,7 +292,7 @@ def _validate_tweets(tweets_dict: dict) -> Optional[list[str]]:
     return tweets
 
 
-def _detect_non_publishable_chars(text: str) -> Optional[str]:
+def _detect_non_publishable_chars(text: str) -> str | None:
     """비한국어 문자 감지 → 첫 문자 반환 또는 None"""
     match = _NON_PUBLISHABLE_PATTERN.search(text)
     return match.group(0) if match else None

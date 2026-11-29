@@ -15,8 +15,6 @@ import os
 from datetime import UTC, date, datetime
 from unittest.mock import patch
 
-import pytest
-
 from config.us_market_holidays import (
     ALL_HOLIDAYS,
     US_MARKET_HOLIDAYS_2026,
@@ -25,7 +23,6 @@ from config.us_market_holidays import (
     should_skip_market_session,
 )
 from run_market import _check_us_market_session, _target_us_session_date
-
 
 # ---------------------------------------------------------------------------
 # is_us_market_holiday

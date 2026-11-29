@@ -2,6 +2,8 @@
 KR Market OS — X 콘텐츠 포맷터
 날짜 기반 seed로 제목 / 포맷 타입 / 해시태그를 유동 선택.
 동일 날짜 재실행 시 동일 결과 보장 (멱등성).
+
+v1.1.1 (2026-11-30, DN2026_0130): ruff 전 레포 적용 — E501 줄바꿈만, 출력 바이트 불변.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from config.settings import (
     US_ALLOCATION_RATIO,
 )
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"  # DN2026_0130
 
 logger = logging.getLogger(__name__)
 
@@ -265,7 +267,9 @@ def _format_signal_tweet(signal_result: dict, hashtags: str) -> str:
 
     lines = [
         f"{emoji} 국장 환경: {sig}",
-        f"🧩 운용 프레임: {THREAD_FRAMEWORK_LABEL} (미장 {US_ALLOCATION_RATIO} : 국장 {KR_ALLOCATION_RATIO})",
+        # DN2026_0130: E501 인접 f-string 분할 (출력 바이트 불변)
+        f"🧩 운용 프레임: {THREAD_FRAMEWORK_LABEL} "
+        f"(미장 {US_ALLOCATION_RATIO} : 국장 {KR_ALLOCATION_RATIO})",
         "",
         FOREIGN_PRESSURE_TEXT.get(fp, "--"),
         RATE_BURDEN_TEXT.get(rb, "--"),

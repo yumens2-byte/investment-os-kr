@@ -65,7 +65,9 @@ def sample_tweets() -> list[str]:
 # ---------------------------------------------------------------------------
 
 class TestWriteReportNormal:
-    def test_creates_file(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_creates_file(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         path = write_report(
             market_data=sample_market_data,
             signal_result=sample_signal_result,
@@ -77,7 +79,9 @@ class TestWriteReportNormal:
         assert Path(path).exists()
         assert Path(path).suffix == ".json"
 
-    def test_report_has_version(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_report_has_version(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         path = write_report(
             sample_market_data, sample_signal_result, None, sample_tweets, [],
             log_dir=tmp_path,
@@ -85,7 +89,9 @@ class TestWriteReportNormal:
         report = json.loads(Path(path).read_text(encoding="utf-8"))
         assert report["version"] == VERSION
 
-    def test_market_snapshot_includes_kospi(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_market_snapshot_includes_kospi(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         path = write_report(
             sample_market_data, sample_signal_result, None, sample_tweets, [],
             log_dir=tmp_path,
@@ -94,7 +100,9 @@ class TestWriteReportNormal:
         assert report["market_snapshot"]["kospi"] == 2700.0
         assert report["market_snapshot"]["krw_usd"] == 1380.0
 
-    def test_signal_result_preserved(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_signal_result_preserved(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         path = write_report(
             sample_market_data, sample_signal_result, None, sample_tweets, [],
             log_dir=tmp_path,
@@ -103,7 +111,9 @@ class TestWriteReportNormal:
         assert report["signal_result"]["market_signal"] == "주의"
         assert report["signal_result"]["krw_regime"] == "WEAK"
 
-    def test_tweets_preview_has_index_and_length(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_tweets_preview_has_index_and_length(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         path = write_report(
             sample_market_data, sample_signal_result, None, sample_tweets, [],
             log_dir=tmp_path,
@@ -116,7 +126,9 @@ class TestWriteReportNormal:
         assert preview[0]["text"] == sample_tweets[0]
         assert preview[0]["within_x_limit"] is True
 
-    def test_publish_gate_pass(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_publish_gate_pass(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         path = write_report(
             sample_market_data, sample_signal_result, None, sample_tweets, [],
             log_dir=tmp_path,
@@ -131,7 +143,9 @@ class TestWriteReportNormal:
 # ---------------------------------------------------------------------------
 
 class TestWriteReportGateBlocked:
-    def test_missing_fields_recorded(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_missing_fields_recorded(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         path = write_report(
             sample_market_data, sample_signal_result, None, sample_tweets,
             missing_fields=["kospi", "us10y"],
@@ -185,7 +199,9 @@ class TestTweetLengthCheck:
 # ---------------------------------------------------------------------------
 
 class TestSectorData:
-    def test_list_sector_data(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_list_sector_data(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         sector_list = [
             {"name": "반도체", "direction": "up", "ratio": 60, "chg_pct": 1.5},
             {"name": "2차전지", "direction": "down", "ratio": 40, "chg_pct": -1.2},
@@ -198,7 +214,9 @@ class TestSectorData:
         assert isinstance(report["sector_summary"], list)
         assert len(report["sector_summary"]) == 2
 
-    def test_dict_sector_data(self, tmp_path, sample_market_data, sample_signal_result, sample_tweets):
+    def test_dict_sector_data(
+        self, tmp_path, sample_market_data, sample_signal_result, sample_tweets
+    ):
         sector_dict = {"반도체": 1.5, "2차전지": -1.2, "바이오": None}
         path = write_report(
             sample_market_data, sample_signal_result, sector_dict, sample_tweets, [],

@@ -1,0 +1,74 @@
+name: CI
+
+# ──────────────────────────────────────────────────────────────
+# v1.0.0 (2026-11-30, DN2026_0130) 레포 전체 통합 CI
+#   - 목적: main push·모든 경로의 PR에서 lint(ruff 전 레포)·전체 테스트를 실행한다.
+#     기존 reply_engine_ci.yml은 reply 경로 PR만 검사했고, main push 검증은 없었다.
+#   - 의존성: requirements-reply.lock (requirements.txt 전체 + pytest 9.1.1·ruff 0.16.10 고정)
+#   - Python: 3.11(대부분의 운영 워크플로) · 3.12(shock_news.yml)
+#   - 시크릿 미주입, 모든 실행 모드 dry_run. 테스트는 외부 API를 호출하지 않는다(STD-TEST-14).
+#   - 브랜치 보호 시 필수 체크 이름: "test (py3.11)", "test (py3.12)"
+#     (보호 활성화는 보류 — reply_summary 봇이 main에 직접 push, DN2026_0130 비고)
+# ──────────────────────────────────────────────────────────────
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # R6-03: main push는 커밋별 결과를 남기고, PR만 이전 실행을 취소한다.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    env:
+      REPLY_ENABLED: "false"
+      REPLY_MODE: dry_run
+      FACE_REPLY_MODE: dry_run
+      FOLLOWING_EXECUTION_MODE: dry_run
+      SHOCK_EXECUTION_MODE: dry_run
+      BACKDATA_MODE: dry_run
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-reply.lock
+
+      - name: Install dependencies (lock)
+        run: pip install -r requirements-reply.lock
+
+      - name: Tool versions (STD-TEST-04)
+        run: |
+          python -V
+          ruff --version
+          python -m pytest --version
+
+      - name: Lint (ruff, whole repo)
+        run: ruff check .
+
+      - name: Unit tests
+        run: python -m pytest -q tests/ --junitxml=ci-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-results-py${{ matrix.python }}
+          path: ci-results.xml
+          retention-days: 14

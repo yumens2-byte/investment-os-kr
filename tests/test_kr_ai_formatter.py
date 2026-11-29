@@ -186,6 +186,7 @@ class TestGenerateAiThread:
         with patch.dict(os.environ, {}, clear=True):
             # gemini_gateway 다시 로드
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
             result = generate_ai_thread(market_data, signal_result)
@@ -194,6 +195,7 @@ class TestGenerateAiThread:
     def test_success_first_attempt(self, market_data, signal_result):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "k1"}, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
@@ -219,6 +221,7 @@ class TestGenerateAiThread:
     def test_first_too_long_retry_succeeds(self, market_data, signal_result):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "k1"}, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
@@ -242,6 +245,7 @@ class TestGenerateAiThread:
     def test_all_fail_returns_none(self, market_data, signal_result):
         with patch.dict(os.environ, {"GEMINI_API_KEY": "k1"}, clear=True):
             import importlib
+
             import core.gemini_gateway as gw
             importlib.reload(gw)
 
