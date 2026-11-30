@@ -669,3 +669,39 @@ def test_workflow_dn2026_0100_env_vars():
     for name in ("X_READ_RESOURCE_COST_KRW", "REPLY_FOREIGN_THREAD_DAILY_CAP"):
         assert f"{name}: ${{{{ vars.{name} }}}}" in run
     assert "DN2026_0100" in run
+
+
+# ---------------------------------------------------------------------------
+# DN2026_0131: 요약 저장 위치 reply-summary 브랜치 이전
+# ---------------------------------------------------------------------------
+
+
+def test_dn2026_0131_summary_root_writes_branch_tree_and_pushes_branch(monkeypatch, tmp_path):
+    ps, git_calls = _summary_env(monkeypatch, tmp_path)
+    root = tmp_path / "summary-store"
+    monkeypatch.setenv("SUMMARY_ROOT", str(root))
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        _urlopen_factory({"jobs": [{"name": "Reply Pipeline", "conclusion": "failure"}]}),
+    )
+    ps.main()
+    assert len(list((root / "docs/reply_summary").rglob("run_77.md"))) == 1
+    assert not (tmp_path / "docs/reply_summary").exists()
+    git_cmds = [c for c in git_calls if c[0] == "git"]
+    assert git_cmds and all(c[1:3] == ("-C", str(root)) for c in git_cmds)
+    pushes = [c for c in git_cmds if "push" in c]
+    assert pushes == [("git", "-C", str(root), "push", "origin", "HEAD:reply-summary")]
+    assert ps.VERSION == "1.1.0"
+
+
+def test_dn2026_0131_reply_summary_yml_checks_out_branch_and_main_read_only():
+    # PyYAML은 lock에 없으므로 텍스트로 검사한다 (CI에서 skip 없이 실행).
+    text = Path(".github/workflows/reply_summary.yml").read_text()
+    main_block = text.split("Checkout (main)", 1)[1].split("- name:", 1)[0]
+    branch_marker = "Checkout summary branch (reply-summary)"
+    branch_block = text.split(branch_marker, 1)[1].split("- name:", 1)[0]
+    assert "ref: main" in main_block and "persist-credentials: false" in main_block
+    assert "ref: reply-summary" in branch_block and "path: summary-store" in branch_block
+    assert "persist-credentials: true" in branch_block
+    assert "SUMMARY_ROOT: summary-store" in text
+    assert text.count("persist-credentials: true") == 1

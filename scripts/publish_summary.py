@@ -13,6 +13,10 @@ DN2026_0099 (2026-11-06): reply_engine.yml이 10분 틱 + gate job으로 바뀌�
   jobs API에서 'Reply Pipeline' job이 skipped이거나 없으면
   md 생성·커밋 없이 "gate skip" 로그만 남기고 정상 종료한다.
   jobs 조회 실패 시에는 기존 동작(부분 실패 md 기록)을 유지한다 (기록 누락보다 보수).
+v1.1.0 (2026-11-30, DN2026_0131): 저장 위치를 main → 전용 브랜치 reply-summary로 이전.
+  SUMMARY_ROOT(워크플로가 reply-summary를 checkout한 경로)가 있으면 그 작업 트리에 쓰고
+  `git -C <root>`로 커밋해 `origin HEAD:reply-summary`로 push한다. 미지정이면 기존 동작과 같다.
+  main 브랜치 보호(PR·필수 체크) 도입의 선행 조건 — 봇이 main에 직접 push하지 않게 한다.
 """
 from __future__ import annotations
 
@@ -25,7 +29,10 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+VERSION = "1.1.0"  # DN2026_0131
+
 REPO = "yumens2-byte/investment-os-kr"
+SUMMARY_BRANCH = "reply-summary"  # DN2026_0131
 OUT_DIR = Path("docs/reply_summary")
 MAX_SKIP_ROWS = 12
 REPLY_JOB_NAME = "Reply Pipeline"   # DN2026_0099: reply_engine.yml jobs.reply.name
@@ -173,19 +180,28 @@ def main() -> None:
     except Exception as e:                     # fail-open — 워크플로 실패로 만들지 않음
         summary, note = {}, f"요약 생성 부분 실패: {type(e).__name__}: {e}"
 
+    # DN2026_0131: SUMMARY_ROOT가 있으면 reply-summary 브랜치 작업 트리에 기록
+    root = os.environ.get("SUMMARY_ROOT", "").strip()
+    base_dir = Path(root) / "docs/reply_summary" if root else OUT_DIR
+    git = ("git", "-C", root) if root else ("git",)
+    print(f"[publish_summary] v{VERSION} target={'branch:' + SUMMARY_BRANCH if root else 'cwd'}")
+
     day = (created or datetime.now(timezone.utc).isoformat())[:7]
-    out = OUT_DIR / day
+    out = base_dir / day
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"run_{run_id or 'unknown'}.md"
     path.write_text(build_markdown(run_id, conclusion, event, created, summary, note),
                     encoding="utf-8")
 
-    sh("git", "config", "user.name", "reply-summary-bot")
-    sh("git", "config", "user.email", "actions@users.noreply.github.com")
-    sh("git", "add", "docs/reply_summary", check=False)
-    if subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode != 0:
-        sh("git", "commit", "-m", f"reply summary: run {run_id} ({conclusion})")
-        sh("git", "push")
+    sh(*git, "config", "user.name", "reply-summary-bot")
+    sh(*git, "config", "user.email", "actions@users.noreply.github.com")
+    sh(*git, "add", "docs/reply_summary", check=False)
+    if subprocess.run([*git, "diff", "--cached", "--quiet"]).returncode != 0:
+        sh(*git, "commit", "-m", f"reply summary: run {run_id} ({conclusion})")
+        if root:  # DN2026_0131: main이 아니라 전용 브랜치로만 push
+            sh(*git, "push", "origin", f"HEAD:{SUMMARY_BRANCH}")
+        else:
+            sh(*git, "push")
         print(f"PUSHED: {path}")
     else:
         print("NO_CHANGES: 커밋 생략")
