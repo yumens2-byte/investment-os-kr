@@ -1,5 +1,10 @@
 """Reply Engine 운영 DB의 스키마 계약과 핵심 데이터 정합성을 점검한다.
 
+v1.2.0 (2026-12-14): unresolved_publications 표본에 사유를 담는 details를 추가.
+  ID만으로는 PUBLISHING(전송 전) / PUBLISH_UNKNOWN(응답 증적 없음) /
+  DB_CONFIRM_FAIL(발행 후 기록 실패)을 구분할 수 없어, DB 접근 없이 진단이 불가능했다.
+  issues·samples 형식은 그대로 두어 기존 소비자를 깨지 않는다.
+
 v1.1.0 (2026-10-07, FB-1): audit_reply_db(required_contracts=, optional_contracts=,
 history_table=) 키워드 인자 추가. 미지정 시 X 계약(kr_reply_*)으로 기존과 동일하다.
 """
@@ -13,7 +18,10 @@ from typing import Any
 
 from db.supabase_client import get_client
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
+
+# 발행 결과가 확정되지 않은 상태. 사유마다 후속 조치가 다르다.
+UNRESOLVED_PUBLICATION_REASONS = frozenset({"PUBLISHING", "PUBLISH_UNKNOWN", "DB_CONFIRM_FAIL"})
 
 REQUIRED_TABLE_CONTRACTS = {
     "kr_reply_history": (
@@ -74,6 +82,7 @@ def audit_reply_db(
         "rows_checked": 0,
         "issues": {},
         "samples": {},
+        "details": {},
         "truncated": False,
         "terminal_grace_minutes": max(0, terminal_grace_minutes),
     }
@@ -144,15 +153,27 @@ def audit_reply_db(
         report["samples"][name] = values[:10]
 
     # Individual unknown outcomes require review, but do not disable all other replies.
-    unresolved = [
-        str(row.get("reply_tweet_id"))
+    unresolved_rows = [
+        row
         for row in history
         if row.get("mode") == "live"
-        and row.get("skip_reason") in {"PUBLISHING", "PUBLISH_UNKNOWN", "DB_CONFIRM_FAIL"}
+        and row.get("skip_reason") in UNRESOLVED_PUBLICATION_REASONS
         and not row.get("response_tweet_id")
     ]
-    report["issues"]["unresolved_publications"] = len(unresolved)
-    report["samples"]["unresolved_publications"] = unresolved[:10]
+    report["issues"]["unresolved_publications"] = len(unresolved_rows)
+    report["samples"]["unresolved_publications"] = [
+        str(row.get("reply_tweet_id")) for row in unresolved_rows[:10]
+    ]
+    # 사유가 있어야 조치를 정할 수 있다. PUBLISHING은 전송 전 중단, PUBLISH_UNKNOWN은
+    # 발행 여부 자체가 불명, DB_CONFIRM_FAIL은 발행됐을 수 있어 재발행 금지 대상이다.
+    report["details"]["unresolved_publications"] = [
+        {
+            "reply_tweet_id": str(row.get("reply_tweet_id")),
+            "skip_reason": row.get("skip_reason"),
+            "created_at": row.get("created_at"),
+        }
+        for row in unresolved_rows[:10]
+    ]
 
     # 상태 불일치와 response ID 중복은 중복 발행/캡 누락으로 이어지는 치명적 이상이다.
     if state_mismatch or duplicate_responses or stale_invalid_live:

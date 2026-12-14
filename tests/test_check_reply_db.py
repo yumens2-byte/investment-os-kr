@@ -22,6 +22,35 @@ def test_live_like_timestamp_is_required_by_optional_contract(monkeypatch):
     assert required["schema_errors"] == {"kr_reply_likes": "RuntimeError"}
 
 
+def test_annotation_reports_unresolved_reasons_sample(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setattr(
+        check_reply_db,
+        "audit_reply_db",
+        lambda **_kwargs: {
+            "healthy": True,
+            "rows_checked": 772,
+            "truncated": False,
+            "issues": {"unresolved_publications": 2},
+            "samples": {"unresolved_publications": ["a", "b"]},
+            "details": {
+                "unresolved_publications": [
+                    {"reply_tweet_id": "a", "skip_reason": "PUBLISH_UNKNOWN",
+                     "created_at": "2026-10-10T07:47:21+00:00"},
+                    {"reply_tweet_id": "b", "skip_reason": "PUBLISH_UNKNOWN",
+                     "created_at": "2026-10-11T16:14:19+00:00"},
+                ]
+            },
+        },
+    )
+
+    assert check_reply_db.main() == 0
+    out = capsys.readouterr().out
+    assert "issues=unresolved_publications=2" in out
+    assert "unresolved_reasons(sample)=PUBLISH_UNKNOWN=2" in out
+
+
 def test_main_writes_report_summary_and_success_exit(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("REPLY_LIKE_ENABLED", " TRUE ")
