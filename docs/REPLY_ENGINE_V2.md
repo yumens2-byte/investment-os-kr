@@ -69,7 +69,7 @@ dry_run은 DB 쓰기와 X 발행을 하지 않는다. shadow는 `kr_main:shadow`
 
 `published`는 기존 호환 필드이며 비-live에서는 시뮬레이션 수다. `actual_published`, `simulated`, `publish_attempts`, `processed`, `deferred`, `model_usage`를 별도로 확인한다. 복구 댓글이 포함되면 신규 수집만을 분모로 하는 발행률은 null이며 전체 처리 건 기준 발행률을 사용한다. 루트 조회는 최대 100 ID씩 남은 읽기 예산 범위 안에서 수행하고 실제 호출 수를 기록한다.
 
-DB audit의 `unresolved_publications`는 PUBLISHING/UNKNOWN 등 검토 대상 수를 표시한다. 이 값 자체로 정상 댓글 전체를 중단하지는 않는다.
+DB audit의 `unresolved_publications`는 PUBLISHING/UNKNOWN 등 검토 대상 수를 표시한다. 이 값 자체로 정상 댓글 전체를 중단하지는 않는다. `samples`의 ID와 함께 `details.unresolved_publications`가 표본(최대 10건)의 `skip_reason`·`created_at`을 담는다. 사유가 곧 조치를 가른다: PUBLISHING은 발행 요청 전 중단, PUBLISH_UNKNOWN은 발행 여부 불명, DB_CONFIRM_FAIL은 실제로는 발행됐을 수 있어 재발행 금지 대상이다. 표본이 잘렸는지는 `issues`의 건수와 `samples` 길이를 비교해 판단한다.
 
 ## 운영 적용 전 확인
 

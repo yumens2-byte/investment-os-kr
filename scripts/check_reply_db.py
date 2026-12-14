@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import sys
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
@@ -64,9 +65,16 @@ def main() -> int:
         ", ".join(f"{name}={count}" for name, count in report.get("issues", {}).items() if count)
         or "none"
     )
+    # 사유별 분포는 표본(최대 10건) 기준 — 건수 자체는 issues의 값을 쓴다.
+    detail_rows = (report.get("details") or {}).get("unresolved_publications") or []
+    reason_counts = Counter(
+        str(row.get("skip_reason")) for row in detail_rows if isinstance(row, dict)
+    )
+    reason_summary = ", ".join(f"{key}={value}" for key, value in sorted(reason_counts.items()))
     print(
         f"::{annotation} title=Reply DB audit::healthy={report['healthy']} "
         f"rows={report['rows_checked']} truncated={report['truncated']} issues={issue_summary}"
+        + (f" unresolved_reasons(sample)={reason_summary}" if reason_summary else "")
     )
     summary_path = os.getenv("GITHUB_STEP_SUMMARY")
     if summary_path:
@@ -78,6 +86,17 @@ def main() -> int:
                 f"| {report['healthy']} | {report['rows_checked']} | "
                 f"{report['truncated']} | {issue_summary} |\n"
             )
+            if detail_rows:
+                summary.write("\n### 미해결 발행 표본\n\n")
+                summary.write("| reply_tweet_id | skip_reason | created_at |\n")
+                summary.write("|---|---|---|\n")
+                for row in detail_rows:
+                    if not isinstance(row, dict):
+                        continue
+                    summary.write(
+                        f"| {row.get('reply_tweet_id')} | {row.get('skip_reason')} | "
+                        f"{row.get('created_at')} |\n"
+                    )
     return 0 if report["healthy"] else 1
 
 

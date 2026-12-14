@@ -574,3 +574,37 @@ def test_unknown_publications_visible_in_audit_without_blocking_other_comments(m
     result = db_audit.audit_reply_db()
     assert result["healthy"] is True
     assert result["issues"]["unresolved_publications"] == 1
+    # ID만으로는 조치를 정할 수 없다 — 사유가 표본에 따라온다.
+    assert result["samples"]["unresolved_publications"] == ["x"]
+    assert result["details"]["unresolved_publications"] == [
+        {"reply_tweet_id": "x", "skip_reason": "PUBLISH_UNKNOWN", "created_at": None}
+    ]
+
+
+def test_unresolved_details_keep_reasons_distinct_and_skip_resolved_rows(monkeypatch):
+    from reply_engine import db_audit
+
+    rows = [
+        {"reply_tweet_id": "a", "mode": "live", "responded": False,
+         "response_tweet_id": None, "skip_reason": "PUBLISHING",
+         "created_at": "2026-10-10T07:16:41+00:00"},
+        {"reply_tweet_id": "b", "mode": "live", "responded": False,
+         "response_tweet_id": None, "skip_reason": "DB_CONFIRM_FAIL",
+         "created_at": "2026-10-11T16:14:19+00:00"},
+        {"reply_tweet_id": "c", "mode": "live", "responded": True,
+         "response_tweet_id": "r-c", "skip_reason": "PUBLISH_UNKNOWN",
+         "created_at": "2026-10-12T19:33:54+00:00"},
+        {"reply_tweet_id": "d", "mode": "dry_run", "responded": False,
+         "response_tweet_id": None, "skip_reason": "PUBLISH_UNKNOWN",
+         "created_at": "2026-10-12T19:33:54+00:00"},
+    ]
+    monkeypatch.setattr(
+        db_audit, "_sample", lambda table, *_args: rows if table == "kr_reply_history" else []
+    )
+    result = db_audit.audit_reply_db()
+    assert result["issues"]["unresolved_publications"] == 2
+    assert result["samples"]["unresolved_publications"] == ["a", "b"]
+    assert [d["skip_reason"] for d in result["details"]["unresolved_publications"]] == [
+        "PUBLISHING",
+        "DB_CONFIRM_FAIL",
+    ]
