@@ -19,7 +19,7 @@ X Reply Engine — 메인 파이프라인 (v2.0.0)
 
 [중복 방지 6층]
   L1 history PK / L2 Supabase 커서 / L3 yml concurrency /
-  L4 사용자 상한 / L5 대화 상한 / L6 텍스트 유사도
+  L4 사용자 상한 / L5 대화 상한(+대화·작성자 누적) / L6 텍스트 유사도
 
 v1.3.0 (2026-08-30, R-2/R-3/R-5):
   R-2 캡 이중 계수 — Step3 승인 시 CapContext in-run 카운터 점유,
@@ -42,6 +42,9 @@ v1.4.0 (2026-08-30, R-9):
 v2.2.0 (2026-10-07, FB-1):
   리포트 본문을 telemetry.write_run_report로 공통화 (Facebook 러너와 공유).
   판단 흐름·호출 인자·DB 테이블은 변경 없음.
+
+v2.8.0 (2026-12-23, DN2026_0145): 같은 대화·같은 작성자 누적 상한 REPLY_AUTHOR_CONV_CAP(기본 2).
+  Step3에서 루트 조회·분류·생성 전에 종결하고, 발행 직전 check_and_admit에서 재확인한다.
 
 v2.7.0 (2026-11-30, DN2026_0129): 유료 LLM 단계 연결.
   BudgetGuard 생성 직후 llm_router.configure(platform="x") — Gemini 무료 키 전부 실패 시에만
@@ -125,7 +128,7 @@ from reply_engine.policy import (
     retry_keeps_stored_text,
 )
 
-VERSION = "2.7.0"  # DN2026_0098 · DN2026_0100 · DN2026_0103 · DN2026_0104 · DN2026_0129
+VERSION = "2.8.0"  # DN2026_0100 · DN2026_0103 · DN2026_0104 · DN2026_0129 · DN2026_0145
 
 _ACCOUNT = "kr_main"  # kr_reply_cursor.account 키
 
@@ -584,7 +587,8 @@ def _main() -> dict:
 
     cap_ctx = filter_mod.build_cap_context(static_ok, existing_ids) if static_ok else None
 
-    # 이 단계는 중복만 확인한다. 슬롯 예약은 게이트 통과 후 수행한다.
+    # 이 단계는 중복과 대화·작성자 누적 상한(DN2026_0145)만 확인한다.
+    # 슬롯 예약은 게이트 통과 후 수행한다.
     candidates: list[dict] = []
     for tweet in static_ok:
         passed, reason = filter_mod.check_duplicate(tweet, cap_ctx)
@@ -595,6 +599,10 @@ def _main() -> dict:
         metadata = decode_metadata(previous.get("error_message"))
         if metadata:
             tweet["_metadata"] = metadata
+        passed, reason = filter_mod.check_author_conv_cap(tweet, cap_ctx)  # DN2026_0145
+        if not passed:
+            _record_skip(tweet, reason)
+            continue
         candidates.append(tweet)
 
     logger.info(f"[Step3] 필터 통과 {len(candidates)}건")

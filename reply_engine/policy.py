@@ -21,7 +21,7 @@ from reply_engine.config import (
     REPLY_MAX_LENGTH_LONG,
 )
 
-POLICY_VERSION = "2.6.0"  # DN2026_0104 · DN2026_0129
+POLICY_VERSION = "2.7.0"  # DN2026_0104 · DN2026_0129 · DN2026_0145
 DEFER_REASONS = frozenset(
     {
         "RECEIVED",
@@ -31,6 +31,7 @@ DEFER_REASONS = frozenset(
         "CONV_CAP",
         "AUTHOR_CAP_RUN",
         "CONV_CAP_RUN",
+        "AUTHOR_CONV_UNVERIFIED",  # DN2026_0145: 누적 조회 실패 (상한 도달은 종결)
         "FOREIGN_THREAD_CAP",
         "BUDGET_WRITE",
         "THREAD_UNVERIFIED",

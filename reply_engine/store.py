@@ -36,6 +36,7 @@ v2.2.0 (2026-10-07, FB-1): 플랫폼 공통화.
   ``get_client``는 계속 모듈 전역에서 조회한다 (기존 테스트 patch 규약 보존).
 
 v2.3.0 (2026-11-06, DN2026_0100): count_foreign_responded_today() 신설 (타인 스레드 일일 상한).
+v2.4.0 (2026-12-23, DN2026_0145): count_author_conv_responded_bulk() 신설 (날짜 무관 누적).
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ from db.supabase_client import get_client
 from reply_engine.config import REPLY_MAX_AGE_HOURS, REPLY_RETRY_WINDOW_HOURS
 from reply_engine.policy import BLOCKED_STATES, DEFER_REASONS, decode_metadata, encode_metadata
 
-VERSION = "2.3.0"
+VERSION = "2.4.0"  # DN2026_0145
 
 logger = logging.getLogger(__name__)
 
@@ -552,6 +553,42 @@ def count_conversation_responded_today_bulk(
 ) -> dict[str, int]:
     """L5 배치: 대화별 당일 발행 수."""
     return _count_today_bulk("conversation_id", conversation_ids, tables=tables)
+
+
+def count_author_conv_responded_bulk(
+    pairs: list[tuple[str, str]], *, tables: ReplyTables = X_TABLES
+) -> dict[tuple[str, str], int] | None:
+    """(author_id, conversation_id)별 누적 발행 수, 날짜 무관 (DN2026_0145).
+
+    결과 불명 상태도 발행으로 센다. 조회 실패 시 None — 호출부는 발행하지 않는다.
+    """
+    wanted = {(a, c) for a, c in pairs if a and c}
+    counts: dict[tuple[str, str], int] = {}
+    try:
+        for author_chunk in _chunks(sorted({a for a, _ in wanted})):
+            authors = set(author_chunk)
+            convs = sorted({c for a, c in wanted if a in authors})
+            for conv_chunk in _chunks(convs):
+                result = (
+                    get_client()
+                    .table(tables.history)
+                    .select("author_id,conversation_id")
+                    .in_("author_id", author_chunk)
+                    .in_("conversation_id", conv_chunk)
+                    .or_(
+                        "responded.eq.true,"
+                        "skip_reason.in.(PUBLISHING,PUBLISH_UNKNOWN,DB_CONFIRM_FAIL)"
+                    )
+                    .execute()
+                )
+                for row in result.data or []:
+                    key = (row.get("author_id"), row.get("conversation_id"))
+                    if key in wanted:
+                        counts[key] = counts.get(key, 0) + 1
+    except Exception as exc:
+        logger.error(f"[Store] 대화·작성자 누적 조회 실패 → 발행 보류: {exc}")
+        return None
+    return counts
 
 
 def get_recent_response_texts(limit: int = 30, *, tables: ReplyTables = X_TABLES) -> list[str]:

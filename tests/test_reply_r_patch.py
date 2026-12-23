@@ -159,8 +159,8 @@ def test_t6_count_today_bulk_failure_is_conservative(monkeypatch):
     assert counts == {"a": 10**9, "b": 10**9}
 
 
-def test_t7_cap_context_uses_three_queries_only(monkeypatch):
-    """후보 5건이어도 store 배치 호출은 3회 고정 (N+1 해소)."""
+def test_t7_cap_context_uses_fixed_queries_only(monkeypatch):
+    """후보 5건이어도 store 배치 호출은 4회 고정 (N+1 해소, DN2026_0145 누적 포함)."""
     calls: list[str] = []
     monkeypatch.setattr(
         filter_mod.store, "history_exists_bulk",
@@ -174,11 +174,15 @@ def test_t7_cap_context_uses_three_queries_only(monkeypatch):
         filter_mod.store, "count_conversation_responded_today_bulk",
         lambda ids: calls.append("conv") or {},
     )
+    monkeypatch.setattr(
+        filter_mod.store, "count_author_conv_responded_bulk",
+        lambda pairs: calls.append("author_conv") or {},
+    )
 
     tweets = [_tweet(f"t{i}", f"A{i}", f"c{i}") for i in range(5)]
     ctx = filter_mod.build_cap_context(tweets)
 
-    assert len(calls) == 3
+    assert len(calls) == 4
     assert ctx.bulk_ready is True
 
 

@@ -68,6 +68,7 @@ jobs:
           REPLY_RUN_CAP:          "1"
           REPLY_AUTHOR_DAILY_CAP: ${{ vars.REPLY_AUTHOR_DAILY_CAP }}
           REPLY_CONV_DAILY_CAP:   ${{ vars.REPLY_CONV_DAILY_CAP }}
+          REPLY_AUTHOR_CONV_CAP:  ${{ vars.REPLY_AUTHOR_CONV_CAP }}   # DN2026_0145: 같은 글·같은 사람 누적 (미등록 2)
           REPLY_MAX_AGE_HOURS:    ${{ vars.REPLY_MAX_AGE_HOURS }}
           REPLY_RETRY_WINDOW_HOURS: ${{ vars.REPLY_RETRY_WINDOW_HOURS }}
           REPLY_MENTIONS_MAX_RESULTS: ${{ vars.REPLY_MENTIONS_MAX_RESULTS }}

@@ -93,6 +93,7 @@
 | `REPLY_DAILY_CAP` | `8` 이하 | 하루 전체 답글 수(1~50) |
 | `REPLY_AUTHOR_DAILY_CAP` | `1` | 같은 작성자에 대한 하루 답글 수(1~10) |
 | `REPLY_CONV_DAILY_CAP` | `3` | 같은 대화의 하루 답글 수(1~20) |
+| `REPLY_AUTHOR_CONV_CAP` | `2` | 같은 대화에서 같은 작성자에 대한 누적 답글 수, 날짜 무관(1~10) |
 | `REPLY_MAX_AGE_HOURS` | `24` | 오래된 댓글 폐기(1~168시간) |
 | `REPLY_MENTIONS_MAX_RESULTS` | `100` | 1회 멘션 조회 크기(5~100) |
 | `REPLY_CURSOR_STALE_WARN_HOURS` | `24` | 커서 미전진 경고 기준(시간) |
