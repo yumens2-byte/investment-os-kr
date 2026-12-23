@@ -222,7 +222,7 @@ def test_versions():
     assert timectx.VERSION == "1.0.0"
     assert generator.VERSION == "2.6.0"
     assert gate.VERSION == "2.5.0"
-    assert run_reply.VERSION == "2.7.0"
+    assert run_reply.VERSION == "2.8.0"
     assert reply_schedule_gate.VERSION == "1.2.0"
 
 

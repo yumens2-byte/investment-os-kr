@@ -37,6 +37,8 @@ v2.3.0 (2026-11-06, DN2026_0100): REPLY_FOREIGN_THREAD_DAILY_CAP, get_read_resou
 v2.4.0 (2026-11-30, DN2026_0129): get_paid_provider()
   (REPLY_LLM_PAID_PROVIDER = off|claude|gemini_pay, 미등록·그 외 값 off),
   get_llm_usd_krw() (REPLY_LLM_USD_KRW, 유료 LLM 원화 환산 환율) 신설.
+v2.5.0 (2026-12-23, DN2026_0145): REPLY_AUTHOR_CONV_CAP 신설
+  (같은 대화·같은 작성자 누적 답글 상한, 날짜 무관, 기본 2).
 """
 
 from __future__ import annotations
@@ -45,7 +47,7 @@ import logging
 import math
 import os
 
-VERSION = "2.4.0"  # DN2026_0129
+VERSION = "2.5.0"  # DN2026_0129 · DN2026_0145
 
 
 def env_int(name: str, default: int) -> int:
@@ -95,6 +97,8 @@ REPLY_DAILY_CAP: int = env_int_clamped("REPLY_DAILY_CAP", 8, 1, 50)
 REPLY_RUN_CAP: int = env_int_clamped("REPLY_RUN_CAP", 2, 1, 10)
 REPLY_AUTHOR_DAILY_CAP: int = env_int_clamped("REPLY_AUTHOR_DAILY_CAP", 1, 1, 10)
 REPLY_CONV_DAILY_CAP: int = env_int_clamped("REPLY_CONV_DAILY_CAP", 3, 1, 20)
+# DN2026_0145: 일일 상한은 KST 자정마다 초기화되어 같은 대화가 날짜를 넘겨 이어졌다.
+REPLY_AUTHOR_CONV_CAP: int = env_int_clamped("REPLY_AUTHOR_CONV_CAP", 2, 1, 10)
 REPLY_LIKE_PER_RUN: int = env_int_clamped("REPLY_LIKE_PER_RUN", 20, 1, 100)
 REPLY_LIKE_PER_DAY: int = env_int_clamped("REPLY_LIKE_PER_DAY", 50, 1, 1000)
 REPLY_MAX_AGE_HOURS: int = env_int_clamped("REPLY_MAX_AGE_HOURS", 24, 1, 168)

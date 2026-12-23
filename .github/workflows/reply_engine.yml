@@ -1,6 +1,7 @@
 name: X Reply Engine
 
 # ──────────────────────────────────────────────────────────────
+# v2.7.0 (2026-12-23, DN2026_0145) Reply 단계 env에 REPLY_AUTHOR_CONV_CAP 전달 (같은 글·같은 사람 누적 상한, 기본 2).
 # v2.6.0 (2026-11-30, DN2026_0129) Reply 단계 env에 ANTHROPIC_API_KEY·REPLY_LLM_PAID_PROVIDER·REPLY_LLM_USD_KRW 전달
 #   (Gemini 무료 키 전부 실패 시에만 유료 단계 1개: off|claude|gemini_pay, 미등록 off).
 # v2.5.0 (2026-11-15, DN2026_0105) DB 외부 트리거: Supabase pg_cron이 next_run_at 도래 시
@@ -292,6 +293,7 @@ jobs:
           REPLY_URGENT_RUN_CAP: ${{ vars.REPLY_URGENT_RUN_CAP }}
           REPLY_AUTHOR_DAILY_CAP: ${{ vars.REPLY_AUTHOR_DAILY_CAP }}
           REPLY_CONV_DAILY_CAP:   ${{ vars.REPLY_CONV_DAILY_CAP }}
+          REPLY_AUTHOR_CONV_CAP:  ${{ vars.REPLY_AUTHOR_CONV_CAP }}   # DN2026_0145: 같은 글·같은 사람 누적 (미등록 2)
           REPLY_MAX_AGE_HOURS:    ${{ vars.REPLY_MAX_AGE_HOURS }}
           REPLY_RETRY_WINDOW_HOURS: ${{ vars.REPLY_RETRY_WINDOW_HOURS }}
           REPLY_MENTIONS_MAX_RESULTS: ${{ vars.REPLY_MENTIONS_MAX_RESULTS }}

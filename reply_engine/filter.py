@@ -18,6 +18,8 @@ skip_reason 코드:
   CONV_CAP       — 대화별 일일 상한 도달 (L5, DB 실적 기준)
   AUTHOR_CAP_RUN — 이번 실행 내 선행 승인으로 사용자 상한 도달 (L4, R-2)
   CONV_CAP_RUN   — 이번 실행 내 선행 승인으로 대화 상한 도달 (L5, R-2)
+  AUTHOR_CONV_CAP — 같은 대화·같은 작성자 누적 상한 도달 (날짜 무관, 종결, DN2026_0145)
+  AUTHOR_CONV_UNVERIFIED — 누적 조회 실패 (보류 후 재시도, DN2026_0145)
 
 v1.1.0 (2026-08-30, R-2/R-5):
   R-2 캡 이중 계수 — check_caps_and_dup은 Step3에서 전건 일괄 실행되므로
@@ -31,6 +33,11 @@ v1.1.0 (2026-08-30, R-2/R-5):
 v2.1.0 (2026-10-07, FB-1): 플랫폼 공통화.
   check_tweet(max_age_hours=), build_cap_context(repo=), check_and_admit(repo=, caps=)
   키워드 전용 인자를 추가했다. 미지정 시 기존 X 동작(모듈 store·config 상수)과 동일하다.
+
+v2.2.0 (2026-12-23, DN2026_0145): 대화·작성자 누적 상한 (X 전용).
+  실측 12-22~23: 같은 글에서 같은 사람에게 하루 2회씩 이틀, 총 4회 발행.
+  일일 상한은 자정에 초기화되고 보류분도 다음 날 재시도되므로 누적 판정을 따로 둔다.
+  FB(repo=/caps= 지정)는 적용하지 않는다.
 """
 
 from __future__ import annotations
@@ -42,6 +49,7 @@ from datetime import UTC, datetime, timedelta
 
 from reply_engine import store
 from reply_engine.config import (
+    REPLY_AUTHOR_CONV_CAP,
     REPLY_AUTHOR_DAILY_CAP,
     REPLY_CONV_DAILY_CAP,
     REPLY_LINK_REVIEW_ENABLED,
@@ -52,7 +60,7 @@ from reply_engine.config import (
 )
 from reply_engine.policy import REACTION_PATTERN
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"  # DN2026_0145
 
 logger = logging.getLogger(__name__)
 
@@ -172,6 +180,9 @@ class CapContext:
     conv_today: dict[str, int] = field(default_factory=dict)
     author_run: dict[str, int] = field(default_factory=dict)
     conv_run: dict[str, int] = field(default_factory=dict)
+    # DN2026_0145: (author_id, conversation_id) 누적. None = 조회 실패 (발행 보류)
+    author_conv_total: dict[tuple[str, str], int] | None = field(default_factory=dict)
+    author_conv_run: dict[tuple[str, str], int] = field(default_factory=dict)
     bulk_ready: bool = False
 
 
@@ -182,10 +193,13 @@ def build_cap_context(
     repo=None,
 ) -> CapContext:
     """
-    후보 트윗 목록으로 배치 스냅샷을 1회 구성한다 (DB 3쿼리 고정, R-5).
+    후보 트윗 목록으로 배치 스냅샷을 1회 구성한다 (R-5, X는 누적 조회 포함).
     정적 필터 통과 건에만 호출해 조회 대상을 최소화한다.
     repo: store 호환 객체(FB는 store.bind 뷰). None이면 X store 모듈.
     """
+    author_conv: dict[tuple[str, str], int] | None = {}
+    if repo is None:  # DN2026_0145: 누적 상한은 X 전용
+        author_conv = store.count_author_conv_responded_bulk([_pair(t) for t in tweets])
     repo = store if repo is None else repo
     ids = [t.get("id", "") for t in tweets]
     authors = [t.get("author_id", "") for t in tweets]
@@ -196,8 +210,22 @@ def build_cap_context(
         history_rows=getattr(existing, "rows", {}),
         author_today=repo.count_author_responded_today_bulk(authors),
         conv_today=repo.count_conversation_responded_today_bulk(convs),
+        author_conv_total=author_conv,
         bulk_ready=True,
     )
+
+
+def _pair(tweet: dict) -> tuple[str, str]:
+    return tweet.get("author_id", ""), tweet.get("conversation_id", "")
+
+
+def check_author_conv_cap(tweet: dict, ctx: CapContext) -> tuple[bool, str | None]:
+    """같은 대화·같은 작성자 누적 상한 판정 (DN2026_0145). 슬롯은 점유하지 않는다."""
+    if ctx.author_conv_total is None:
+        return False, "AUTHOR_CONV_UNVERIFIED"
+    pair = _pair(tweet)
+    used = ctx.author_conv_total.get(pair, 0) + ctx.author_conv_run.get(pair, 0)
+    return (False, "AUTHOR_CONV_CAP") if used >= REPLY_AUTHOR_CONV_CAP else (True, None)
 
 
 def check_and_admit(
@@ -231,6 +259,11 @@ def check_and_admit(
         author_base = repo.count_author_responded_today(author_id)
         conv_base = repo.count_conversation_responded_today(conversation_id)
 
+    if caps is None and ctx is not None:  # DN2026_0145: 종결 사유를 일일 상한보다 먼저 판정
+        passed, reason = check_author_conv_cap(tweet, ctx)
+        if not passed:
+            return False, reason
+
     author_run = ctx.author_run.get(author_id, 0) if ctx is not None else 0
     conv_run = ctx.conv_run.get(conversation_id, 0) if ctx is not None else 0
     author_cap = REPLY_AUTHOR_DAILY_CAP if caps is None else caps.author_daily
@@ -245,6 +278,8 @@ def check_and_admit(
     if ctx is not None:
         ctx.author_run[author_id] = author_run + 1
         ctx.conv_run[conversation_id] = conv_run + 1
+        pair = _pair(tweet)
+        ctx.author_conv_run[pair] = ctx.author_conv_run.get(pair, 0) + 1
 
     return True, None
 
@@ -264,3 +299,5 @@ def release_admission(tweet: dict, ctx: CapContext) -> None:
     conversation = tweet.get("conversation_id", "")
     ctx.author_run[author] = max(0, ctx.author_run.get(author, 0) - 1)
     ctx.conv_run[conversation] = max(0, ctx.conv_run.get(conversation, 0) - 1)
+    pair = _pair(tweet)
+    ctx.author_conv_run[pair] = max(0, ctx.author_conv_run.get(pair, 0) - 1)

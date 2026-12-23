@@ -171,6 +171,8 @@ class _MemStore:
             )
             monkeypatch.setattr(mod, "count_author_responded_today_bulk", lambda _ids: {})
             monkeypatch.setattr(mod, "count_conversation_responded_today_bulk", lambda _ids: {})
+            # DN2026_0145: 대화·작성자 누적 (기본 0)
+            monkeypatch.setattr(mod, "count_author_conv_responded_bulk", lambda _pairs: {})
         monkeypatch.setattr(store, "insert_history", self._insert)
         monkeypatch.setattr(store, "mark_responded", self._mark)
         monkeypatch.setattr(store, "claim_publication", self._claim)
